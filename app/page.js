@@ -1,65 +1,132 @@
-import Image from "next/image";
+// app/page.jsx
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+// Entry point utama. Saat live coding: mulai dari sini, jelaskan
+// "Saya pakai App Router Next.js, 'use client' karena ada interaksi user"
+// Komponen ini sengaja dibuat TIPIS — semua logic ada di custom hook
+
+import { useState } from "react";
+import { usePosts } from "@/app/hooks/usePosts";
+import SearchBar from "@/app/components/SearchBar";
+import PostList from "@/app/components/PostList";
+import Pagination from "@/app/components/Pagination";
+
+export default function HomePage() {
+  // Toggle antara pagination dan infinite scroll
+  // Saat live coding: ini poin bagus untuk tunjukkan flexibility
+  const [mode, setMode] = useState("pagination"); // "pagination" | "infinite"
+
+  const {
+    posts,
+    allFiltered,
+    query,
+    loading,
+    error,
+    page,
+    totalPages,
+    handleSearch,
+    goToPage,
+    POSTS_PER_PAGE,
+  } = usePosts();
+
+  // --- Loading State ---
+  if (loading) {
+    return (
+      <main className="container">
+        <div
+          className="skeleton-wrapper"
+          aria-label="Loading posts"
+          role="status"
+        >
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="skeleton-card">
+              <div className="skeleton-line short" />
+              <div className="skeleton-line" />
+              <div className="skeleton-line medium" />
+            </div>
+          ))}
         </div>
       </main>
-    </div>
+    );
+  }
+
+  // --- Error State ---
+  if (error) {
+    return (
+      <main className="container">
+        <div className="error-state" role="alert">
+          <h2>Something went wrong</h2>
+          <p>{error}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="retry-btn"
+          >
+            Try Again
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="container">
+      {/* Header */}
+      <header className="page-header">
+        <h1 className="page-title">Post Explorer</h1>
+        <p className="page-subtitle">{allFiltered.length} posts available</p>
+      </header>
+
+      {/* Toggle Mode — tunjukkan bisa handle dua pattern sekaligus */}
+      <div className="mode-toggle" role="group" aria-label="Display mode">
+        <button
+          onClick={() => setMode("pagination")}
+          className={`mode-btn ${mode === "pagination" ? "active" : ""}`}
+        >
+          Pagination
+        </button>
+        <button
+          onClick={() => setMode("infinite")}
+          className={`mode-btn ${mode === "infinite" ? "active" : ""}`}
+        >
+          Infinite Scroll
+        </button>
+      </div>
+
+      {/* Search */}
+      <SearchBar
+        query={query}
+        onSearch={handleSearch}
+        totalResults={allFiltered.length}
+      />
+
+      {/* Posts */}
+      <PostList
+        posts={posts}
+        allFiltered={allFiltered}
+        query={query}
+        mode={mode}
+      />
+
+      {/* Pagination — hanya tampil di mode pagination */}
+      {mode === "pagination" && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={goToPage}
+        />
+      )}
+
+      {/* Info footer */}
+      {mode === "pagination" && allFiltered.length > 0 && (
+        <p className="page-info" aria-live="polite">
+          Page {page} of {totalPages} · showing{" "}
+          {Math.min(
+            POSTS_PER_PAGE,
+            allFiltered.length - (page - 1) * POSTS_PER_PAGE,
+          )}{" "}
+          posts
+        </p>
+      )}
+    </main>
   );
 }
